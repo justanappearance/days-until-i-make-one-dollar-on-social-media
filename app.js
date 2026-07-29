@@ -4,7 +4,8 @@ const DAY_HEADERS = ['Su','Mo','Tu','We','Th','Fr','Sa']
 const START_DATE = new Date(2026, 6, 27) // July 27, 2026 — the day this goal was set
 
 const GROWTH_PLATFORMS = [
-  { key: 'youtube', label: 'YouTube', color: '#ef4444' },
+  { key: 'youtube', label: 'YouTube (Main)', color: '#ef4444' },
+  { key: 'youtube2', label: 'YouTube (2nd Channel)', color: '#f97316' },
   { key: 'instagram', label: 'Instagram', color: '#eab308' },
   { key: 'tiktok', label: 'TikTok', color: '#38bdf8' },
 ]
@@ -105,23 +106,44 @@ async function renderGrowthChart() {
 
   const allDates = [...new Set(stats.filter(r => r.date >= startStr).map(r => r.date))].sort()
 
+  const datasets = GROWTH_PLATFORMS.filter(p => byPlatform[p.key]).map(p => {
+    const rowsByDate = Object.fromEntries(byPlatform[p.key].map(r => [r.date, r.count]))
+    return {
+      label: p.label,
+      data: allDates.map(d => rowsByDate[d] ?? null),
+      borderColor: p.color,
+      backgroundColor: p.color,
+      spanGaps: true,
+      tension: 0.2,
+      pointRadius: 2,
+      pointHitRadius: 15,
+    }
+  })
+
+  if (byPlatform.youtube || byPlatform.youtube2) {
+    const mainByDate = Object.fromEntries((byPlatform.youtube ?? []).map(r => [r.date, r.count]))
+    const secondByDate = Object.fromEntries((byPlatform.youtube2 ?? []).map(r => [r.date, r.count]))
+    datasets.push({
+      label: 'YouTube (Total)',
+      data: allDates.map(d => {
+        if (!(d in mainByDate) && !(d in secondByDate)) return null
+        return (mainByDate[d] ?? 0) + (secondByDate[d] ?? 0)
+      }),
+      borderColor: '#a855f7',
+      backgroundColor: '#a855f7',
+      borderDash: [5, 5],
+      spanGaps: true,
+      tension: 0.2,
+      pointRadius: 2,
+      pointHitRadius: 15,
+    })
+  }
+
   new Chart(document.getElementById('growth-chart'), {
     type: 'line',
     data: {
       labels: allDates,
-      datasets: GROWTH_PLATFORMS.filter(p => byPlatform[p.key]).map(p => {
-        const rowsByDate = Object.fromEntries(byPlatform[p.key].map(r => [r.date, r.count]))
-        return {
-          label: p.label,
-          data: allDates.map(d => rowsByDate[d] ?? null),
-          borderColor: p.color,
-          backgroundColor: p.color,
-          spanGaps: true,
-          tension: 0.2,
-          pointRadius: 2,
-          pointHitRadius: 15,
-        }
-      }),
+      datasets,
     },
     options: {
       responsive: true,

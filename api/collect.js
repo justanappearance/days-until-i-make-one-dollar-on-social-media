@@ -5,6 +5,7 @@ import { upsertStat } from '../lib/upsertStat.js'
 
 const COLLECTORS = {
   youtube: fetchYoutubeSubscriberCount,
+  youtube2: () => fetchYoutubeSubscriberCount(process.env.YOUTUBE_CHANNEL_HANDLE_2),
   instagram: fetchInstagramFollowerCount,
   tiktok: fetchTiktokFollowerCount,
 }
