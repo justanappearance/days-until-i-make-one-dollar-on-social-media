@@ -174,6 +174,99 @@ function renderGrowthChart(stats) {
   })
 }
 
+function renderTotalPostsChart(stats) {
+  const startStr = formatDate(START_DATE)
+  const byPlatform = {}
+  for (const row of stats) {
+    if (row.date < startStr) continue
+    if (!row.platform.endsWith('_posts')) continue
+    const key = row.platform.slice(0, -'_posts'.length)
+    if (!byPlatform[key]) byPlatform[key] = []
+    byPlatform[key].push(row)
+  }
+
+  const hasData = Object.keys(byPlatform).length > 0
+  document.getElementById('total-posts-empty').hidden = hasData
+  if (!hasData) return
+
+  const allDates = [...new Set(Object.values(byPlatform).flat().map(r => r.date))].sort()
+
+  const datasets = GROWTH_PLATFORMS.filter(p => byPlatform[p.key]).map(p => {
+    const rowsByDate = Object.fromEntries(byPlatform[p.key].map(r => [r.date, r.count]))
+    return {
+      label: p.label,
+      data: allDates.map(d => rowsByDate[d] ?? null),
+      borderColor: p.color,
+      backgroundColor: p.color,
+      spanGaps: true,
+      tension: 0.2,
+      pointRadius: 2,
+      pointHitRadius: 15,
+    }
+  })
+
+  if (byPlatform.youtube || byPlatform.youtube2) {
+    const mainByDate = Object.fromEntries((byPlatform.youtube ?? []).map(r => [r.date, r.count]))
+    const secondByDate = Object.fromEntries((byPlatform.youtube2 ?? []).map(r => [r.date, r.count]))
+    datasets.push({
+      label: 'YouTube (Total)',
+      data: allDates.map(d => {
+        if (!(d in mainByDate) && !(d in secondByDate)) return null
+        return (mainByDate[d] ?? 0) + (secondByDate[d] ?? 0)
+      }),
+      borderColor: '#a855f7',
+      backgroundColor: '#a855f7',
+      borderDash: [5, 5],
+      spanGaps: true,
+      tension: 0.2,
+      pointRadius: 2,
+      pointHitRadius: 15,
+    })
+  }
+
+  new Chart(document.getElementById('total-posts-chart'), {
+    type: 'line',
+    data: {
+      labels: allDates,
+      datasets,
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        title: {
+          display: true,
+          text: 'Total Posts Over Time',
+          align: 'center',
+          color: '#f8fafc',
+          font: { size: 15, weight: '600' },
+          padding: { bottom: 16 },
+        },
+        legend: {
+          position: 'bottom',
+          align: 'center',
+          labels: { color: '#f8fafc', boxWidth: 12, boxHeight: 12, padding: 16 },
+        },
+        tooltip: {
+          backgroundColor: '#1e293b',
+          titleColor: '#f8fafc',
+          bodyColor: '#f8fafc',
+          borderColor: '#334155',
+          borderWidth: 1,
+          cornerRadius: 8,
+          padding: 10,
+          boxPadding: 4,
+          displayColors: true,
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 8 } },
+        y: { grid: { color: '#334155' }, ticks: { color: '#94a3b8', precision: 0 } },
+      },
+    },
+  })
+}
+
 // Post/video counts are stored as running totals, so frequency is the diff between
 // a date and the previous date that has data for that platform (usually "yesterday",
 // but skips cleanly over any missed collection days).
@@ -302,6 +395,7 @@ async function init() {
     console.error('Failed to load platform stats', e)
   }
   renderGrowthChart(stats)
+  renderTotalPostsChart(stats)
   renderPostFrequencyChart(stats)
 
   calendar.innerHTML = ''
