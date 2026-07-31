@@ -1,13 +1,13 @@
-import { fetchYoutubeSubscriberCount } from '../lib/youtube.js'
-import { fetchInstagramFollowerCount } from '../lib/instagram.js'
-import { fetchTiktokFollowerCount } from '../lib/tiktok.js'
+import { fetchYoutubeStats } from '../lib/youtube.js'
+import { fetchInstagramStats } from '../lib/instagram.js'
+import { fetchTiktokStats } from '../lib/tiktok.js'
 import { upsertStat } from '../lib/upsertStat.js'
 
 const COLLECTORS = {
-  youtube: fetchYoutubeSubscriberCount,
-  youtube2: () => fetchYoutubeSubscriberCount(process.env.YOUTUBE_CHANNEL_HANDLE_2),
-  instagram: fetchInstagramFollowerCount,
-  tiktok: fetchTiktokFollowerCount,
+  youtube: () => fetchYoutubeStats(),
+  youtube2: () => fetchYoutubeStats(process.env.YOUTUBE_CHANNEL_HANDLE_2),
+  instagram: fetchInstagramStats,
+  tiktok: fetchTiktokStats,
 }
 
 export default async function handler(req, res) {
@@ -17,11 +17,12 @@ export default async function handler(req, res) {
 
   const results = {}
 
-  for (const [platform, fetchCount] of Object.entries(COLLECTORS)) {
+  for (const [platform, fetchStats] of Object.entries(COLLECTORS)) {
     try {
-      const count = await fetchCount()
+      const { count, postCount } = await fetchStats()
       await upsertStat(platform, count)
-      results[platform] = { ok: true, count }
+      await upsertStat(`${platform}_posts`, postCount)
+      results[platform] = { ok: true, count, postCount }
     } catch (e) {
       results[platform] = { ok: false, error: e.message }
     }
