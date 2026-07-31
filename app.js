@@ -244,7 +244,7 @@ function renderTotalPostsChart(stats) {
       plugins: {
         title: {
           display: true,
-          text: `Posts Since ${MONTH_NAMES[START_DATE.getMonth()]} ${START_DATE.getDate()}`,
+          text: 'Posts Since Start Date',
           align: 'center',
           color: '#f8fafc',
           font: { size: 15, weight: '600' },
