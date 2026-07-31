@@ -70,3 +70,10 @@
 - Rejected: A local script using `vercel env pull` credentials directly.
 - Why rejected: The pulled credential file is unusable — the harness redacts recognized secret-shaped values before they hit disk, so `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` come back as the literal string `[SENSITIVE]`, not the real values. Any future one-off Supabase writes from this environment need to go through a temporary deployed endpoint the same way.
 - Date: 2026-07-29
+
+## Posting frequency tracked as a second `<platform>_posts` row per platform, diffed client-side
+- Decision: `fetchYoutubeStats`/`fetchInstagramStats`/`fetchTiktokStats` (renamed from the old `fetch*FollowerCount`/`fetch*SubscriberCount` names) now return `{ count, postCount }` from one API call each — YouTube's `statistics.videoCount`, Instagram's `media_count` field on `/me`, TikTok's `video_count` field on `user/info`. `api/collect.js` upserts `postCount` as its own `platform_stats` row keyed `<platform>_posts` (e.g. `youtube_posts`, `instagram_posts`). `app.js` derives a day-over-day diff per platform client-side (`diffsByDate`) to render a "Posting Frequency" bar chart, plus a derived `YouTube (Total)` bar summing both channels' diffs — same shape as the existing derived total line on the growth chart.
+- Why: All three platforms already exposed a cumulative post/video count under scopes we'd already been granted, so no new OAuth re-authorization was needed — just one extra field per existing request. Storing the raw cumulative count (not a pre-computed diff) as its own platform_stats row keeps the write path identical to every other metric and lets the frequency be recomputed client-side, same as the youtube2 total pattern.
+- Rejected: Fetching exact per-post timestamps (YouTube `search.list`, Instagram `/me/media`, TikTok `video.list`).
+- Why rejected: Would need new scopes/re-auth (TikTok) and burns much more API quota (YouTube search.list) for a personal single-user tracker where "posts went up by N since yesterday" is good enough — Mike explicitly said approximate frequency is fine, no need for exact post dates.
+- Date: 2026-07-30
