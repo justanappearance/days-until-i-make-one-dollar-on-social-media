@@ -191,8 +191,16 @@ function renderTotalPostsChart(stats) {
 
   const allDates = [...new Set(Object.values(byPlatform).flat().map(r => r.date))].sort()
 
+  // Zero-based to each platform's first tracked date — this chart shows posts made
+  // since tracking started, not the platform's lifetime post count.
+  function sinceStart(rows) {
+    const sorted = [...rows].sort((a, b) => (a.date < b.date ? -1 : 1))
+    const baseline = sorted[0]?.count ?? 0
+    return Object.fromEntries(sorted.map(r => [r.date, r.count - baseline]))
+  }
+
   const datasets = GROWTH_PLATFORMS.filter(p => byPlatform[p.key]).map(p => {
-    const rowsByDate = Object.fromEntries(byPlatform[p.key].map(r => [r.date, r.count]))
+    const rowsByDate = sinceStart(byPlatform[p.key])
     return {
       label: p.label,
       data: allDates.map(d => rowsByDate[d] ?? null),
@@ -206,8 +214,8 @@ function renderTotalPostsChart(stats) {
   })
 
   if (byPlatform.youtube || byPlatform.youtube2) {
-    const mainByDate = Object.fromEntries((byPlatform.youtube ?? []).map(r => [r.date, r.count]))
-    const secondByDate = Object.fromEntries((byPlatform.youtube2 ?? []).map(r => [r.date, r.count]))
+    const mainByDate = sinceStart(byPlatform.youtube ?? [])
+    const secondByDate = sinceStart(byPlatform.youtube2 ?? [])
     datasets.push({
       label: 'YouTube (Total)',
       data: allDates.map(d => {
@@ -236,105 +244,7 @@ function renderTotalPostsChart(stats) {
       plugins: {
         title: {
           display: true,
-          text: 'Total Posts Over Time',
-          align: 'center',
-          color: '#f8fafc',
-          font: { size: 15, weight: '600' },
-          padding: { bottom: 16 },
-        },
-        legend: {
-          position: 'bottom',
-          align: 'center',
-          labels: { color: '#f8fafc', boxWidth: 12, boxHeight: 12, padding: 16 },
-        },
-        tooltip: {
-          backgroundColor: '#1e293b',
-          titleColor: '#f8fafc',
-          bodyColor: '#f8fafc',
-          borderColor: '#334155',
-          borderWidth: 1,
-          cornerRadius: 8,
-          padding: 10,
-          boxPadding: 4,
-          displayColors: true,
-        },
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 8 } },
-        y: { grid: { color: '#334155' }, ticks: { color: '#94a3b8', precision: 0 } },
-      },
-    },
-  })
-}
-
-// Post/video counts are stored as running totals, so frequency is the diff between
-// a date and the previous date that has data for that platform (usually "yesterday",
-// but skips cleanly over any missed collection days).
-function diffsByDate(rows) {
-  const sorted = [...rows].sort((a, b) => (a.date < b.date ? -1 : 1))
-  const diffs = {}
-  for (let i = 1; i < sorted.length; i++) {
-    diffs[sorted[i].date] = sorted[i].count - sorted[i - 1].count
-  }
-  return diffs
-}
-
-function renderPostFrequencyChart(stats) {
-  const startStr = formatDate(START_DATE)
-  const byPlatform = {}
-  for (const row of stats) {
-    if (row.date < startStr) continue
-    if (!row.platform.endsWith('_posts')) continue
-    const key = row.platform.slice(0, -'_posts'.length)
-    if (!byPlatform[key]) byPlatform[key] = []
-    byPlatform[key].push(row)
-  }
-
-  const hasData = Object.values(byPlatform).some(rows => rows.length > 1)
-  document.getElementById('posts-empty').hidden = hasData
-  if (!hasData) return
-
-  const allDates = [...new Set(Object.values(byPlatform).flat().map(r => r.date))].sort()
-
-  const datasets = GROWTH_PLATFORMS.filter(p => byPlatform[p.key]).map(p => {
-    const diffs = diffsByDate(byPlatform[p.key])
-    return {
-      label: p.label,
-      data: allDates.map(d => diffs[d] ?? null),
-      backgroundColor: p.color,
-      borderColor: p.color,
-      borderRadius: 4,
-    }
-  })
-
-  if (byPlatform.youtube || byPlatform.youtube2) {
-    const mainDiffs = diffsByDate(byPlatform.youtube ?? [])
-    const secondDiffs = diffsByDate(byPlatform.youtube2 ?? [])
-    datasets.push({
-      label: 'YouTube (Total)',
-      data: allDates.map(d => {
-        if (!(d in mainDiffs) && !(d in secondDiffs)) return null
-        return (mainDiffs[d] ?? 0) + (secondDiffs[d] ?? 0)
-      }),
-      backgroundColor: '#a855f7',
-      borderColor: '#a855f7',
-      borderRadius: 4,
-    })
-  }
-
-  new Chart(document.getElementById('posts-chart'), {
-    type: 'bar',
-    data: {
-      labels: allDates,
-      datasets,
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        title: {
-          display: true,
-          text: 'Posting Frequency (posts/day, approximate)',
+          text: `Posts Since ${MONTH_NAMES[START_DATE.getMonth()]} ${START_DATE.getDate()}`,
           align: 'center',
           color: '#f8fafc',
           font: { size: 15, weight: '600' },
@@ -396,7 +306,6 @@ async function init() {
   }
   renderGrowthChart(stats)
   renderTotalPostsChart(stats)
-  renderPostFrequencyChart(stats)
 
   calendar.innerHTML = ''
 
