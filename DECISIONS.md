@@ -90,3 +90,12 @@
 - Decision: `renderTotalPostsChart` in `app.js` (canvas `#total-posts-chart`) zero-bases each platform's line to its own first tracked `_posts` value (`sinceStart()` helper) instead of plotting the raw stored count. The `<platform>_posts` rows in Supabase are still lifetime cumulative totals (e.g. `youtube_posts` starts at 126 on 2026-07-27) — that has NOT changed and stays correct for the backfill above. Only the chart's display subtracts the baseline. The separate posting-frequency bar chart (`renderPostFrequencyChart`, canvas `#posts-chart`, helper `diffsByDate`) was removed entirely — Mike only wanted the one line chart, and it made the bar chart redundant (its slope shows the same thing the diffs did).
 - Why: First implementation plotted the raw lifetime `_posts` values, which Mike immediately flagged as wrong — "posts over time" was meant to be zeroed at 2026-07-27 (tracking start), not each platform's full history. This is a display-layer fix only; the underlying `_posts` data model is unchanged, so any future feature reading `_posts` rows directly should remember they are NOT already zero-based — the zeroing happens client-side in `renderTotalPostsChart`.
 - Date: 2026-07-30
+
+## stop-gooning's posting tab reads this project's Instagram token and follower counts
+- Decision: stop-gooning.vercel.app/#posting reads `platform_tokens` (instagram) and
+  `platform_stats` from the shared Supabase project, read-only. This project stays the only one
+  that refreshes the token and writes the counts.
+- Why: Mike, 2026-12-01, wanted posting days and followers on his combined tracker site.
+- Consequence: don't retire this project's `/api/collect` cron or Instagram token refresh without
+  moving them to stop-gooning first.
+- Date: 2026-12-01
